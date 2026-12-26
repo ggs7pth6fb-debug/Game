@@ -1,3 +1,4 @@
+import { makeFlow } from './flow.js';
 import { controls } from './controls.js';
 import * as THREE from 'three';
 import './style.css';
@@ -30,11 +31,11 @@ if (renderer) run(renderer);
 function run(renderer) {
   game.prepend(renderer.domElement);
   renderer.domElement.setAttribute('aria-hidden', 'true');
-  renderer.setClearColor(0xc3d6e1);
+  renderer.setClearColor(0xe9c9bf);
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0xc3d6e1, .0066);
-  scene.add(new THREE.HemisphereLight(0xe3f2ff, 0x87776d, 2.05));
-  const sun = new THREE.DirectionalLight(0xffe4bb, 2.0);
+  scene.fog = new THREE.FogExp2(0xe9c9bf, .0066);
+  scene.add(new THREE.HemisphereLight(0xbac8f0, 0x745b69, 1.5));
+  const sun = new THREE.DirectionalLight(0xffc28b, 2.8);
   sun.position.set(-55, 110, -40);
   scene.add(sun);
 
@@ -53,7 +54,7 @@ function run(renderer) {
       void main() {
         vec3 ray = normalize(direction);
         float rise = smoothstep(-0.05, 0.72, ray.y);
-        vec3 sky = mix(vec3(0.55, 0.69, 0.76), vec3(0.20, 0.36, 0.56), rise);
+        vec3 sky = mix(vec3(0.88, 0.65, 0.53), vec3(0.20, 0.36, 0.56), rise);
         vec2 p = ray.xz / max(0.18, ray.y + 0.24);
         float cloud = sin(p.x * 5.4 + p.y * 2.6) + sin(p.y * 10.1 - p.x * 8.2) * 0.37;
         cloud += sin(p.x * 18.1 + p.y * 19.7) * 0.15;
@@ -76,7 +77,13 @@ function run(renderer) {
   const offset = new THREE.Vector3();
   const reticle = el('aim');
   let target = null;
-  const input = controls(game, flight, audio, () => target);
+  const flow = makeFlow(flight, city.buildings, audio.cue);
+  const input = controls(game, flight, audio, () => target, flow, STEP);
+  let yaw = 0;
+  let elevation = 0;
+  let boom = 6;
+  let followHeight = 0;
+  let chaseBlend = 0;
   const cable = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 1, 5),
     new THREE.MeshBasicMaterial({ color: 0xffefc9 }));
   const cableDirection = new THREE.Vector3();
@@ -107,8 +114,10 @@ function run(renderer) {
 
   function restart() {
     input.clear();
-    input.yaw = -.49;
-    input.pitch = .42;
+    yaw = input.yaw = input.assisted ? 0 : -.49;
+    elevation = input.pitch = input.assisted ? -.12 : .42;
+    boom = 6;
+    followHeight = chaseBlend = 0;
     flight.reset();
     accumulator = time = tension = pitch = 0;
     hudTime = .15;
@@ -158,12 +167,19 @@ function run(renderer) {
     const rush = clamp((speed - 25) / 45, 0, 1);
     city.update(depth);
     pilot.group.position.copy(renderPosition);
-    tension = damp(tension, Number(!!flight.anchor), 15, dt);
+    const anchor = flow.anchor || flight.anchor;
+    const moving = input.assisted && !flight.grounded;
+    chaseBlend = damp(chaseBlend, Number(moving), 5, dt);
+    yaw = damp(yaw, input.yaw, 23, dt);
+    const climb = moving ? clamp(flight.velocity.y / 35, -1, 1) : 0;
+    elevation = damp(elevation, input.pitch + climb * .14, 15, dt);
+    followHeight = damp(followHeight, moving ? -climb * 2 : 0, 6, dt);
+    tension = damp(tension, Number(!!anchor), 15, dt);
     pitch = damp(pitch, flight.grounded ? 0 : clamp(flight.velocity.y / 55, -.8, .5), 8, dt);
-    pilot.pose(tension, pitch, input.yaw, 1, time, flight.grounded ? speed : 0);
-    cable.visible = !!flight.anchor;
+    pilot.pose(tension, pitch, yaw, input.assisted ? flow.hand : 1, time, flight.grounded ? speed : 0, moving && !anchor, climb);
+    cable.visible = !!anchor;
     if (cable.visible) {
-      cableDirection.copy(flight.anchor).sub(pilot.hand);
+      cableDirection.copy(anchor).sub(pilot.hand);
       cable.position.copy(pilot.hand).addScaledVector(cableDirection, .5);
       cable.scale.y = cableDirection.length();
       cable.quaternion.setFromUnitVectors(worldUp, cableDirection.normalize());
@@ -171,16 +187,20 @@ function run(renderer) {
 
     const portrait = camera.aspect < 1;
     const speedOffset = reducedMotion ? 0 : rush;
-    camera.rotation.set(input.pitch, input.yaw, 0, 'YXZ');
+    camera.rotation.set(elevation, yaw, 0, 'YXZ');
     camera.getWorldDirection(direction);
-    offset.set(.65, 1.35, 6 + speedOffset * 2).applyQuaternion(camera.quaternion);
+
+    const back = 6 + speedOffset * 2 + chaseBlend * 3;
+    offset.set(.65 * (1 - chaseBlend), 1.35 + followHeight, back).applyQuaternion(camera.quaternion);
     const desired = offset.length();
     offset.normalize();
     let clearance = trace(city.buildings, renderPosition, offset, desired, .25);
     if (offset.y < 0) clearance = Math.min(clearance, (renderPosition.y - .28) / -offset.y);
-    camera.position.copy(renderPosition).addScaledVector(offset, clearance);
-    pilot.group.visible = clearance > 1.2;
-    target = aim(city.buildings, camera.position, direction, renderPosition);
+    boom = Math.min(clearance, damp(boom, clearance, 7, dt));
+    camera.position.copy(renderPosition).addScaledVector(offset, boom);
+    pilot.group.visible = boom > 1.2;
+    reticle.hidden = input.assisted;
+    target = input.assisted ? null : aim(city.buildings, camera.position, direction, renderPosition);
     reticle.classList.toggle('valid', !!target);
     const nextFov = damp(camera.fov, (portrait ? 69 : 58) + speedOffset * 13, 5, dt);
     if (Math.abs(nextFov - camera.fov) > .015) {

@@ -1,22 +1,25 @@
 import { MathUtils } from 'three';
 
-export function controls(game, flight, audio, target) {
+export function controls(game, flight, audio, target, flow, dt) {
   const stick = game.querySelector('.joystick');
   const knob = game.querySelector('#knob');
   const fire = game.querySelector('#swing');
   const jump = game.querySelector('#jump');
   const keys = new Set();
   const pointers = new Map();
-  const input = { yaw: -.49, pitch: .42, x: 0, y: 0, active: false };
+  const mode = game.querySelector('#mode');
+  const input = { assisted: true, yaw: 0, pitch: -.12, x: 0, y: 0, active: false };
 
   function shoot() {
     audio.unlock();
-    flight.attach(target());
-    fire.setAttribute('aria-pressed', String(!!flight.anchor));
+    if (input.assisted) flow.start();
+    else flight.attach(target());
+    fire.setAttribute('aria-pressed', String(flow.held || !!flight.anchor));
   }
 
   function release() {
     if (keys.has('Space') || pointers.has(fire)) return;
+    flow.release();
     flight.release();
     fire.setAttribute('aria-pressed', 'false');
   }
@@ -92,7 +95,19 @@ export function controls(game, flight, audio, target) {
     release();
   };
   const key = (code, arrow) => Number(keys.has(code) || keys.has(arrow));
-  input.step = () => flight.step(input.x + key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft'),
-    input.y + key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown'), input.yaw);
+  mode.addEventListener('click', () => {
+    input.clear();
+    input.assisted = !input.assisted;
+    mode.textContent = input.assisted ? '연속 스윙' : '수동 조준';
+    input.pitch = input.assisted ? -.12 : .42;
+    if (input.assisted) input.yaw = 0;
+    else input.yaw -= .49;
+  });
+  input.step = () => {
+    const x = input.x + key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft');
+    const y = input.y + key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown');
+    const guided = flow.held && flow.update(dt, input.yaw, x, y);
+    flight.step(x, y, input.yaw, guided);
+  };
   return input;
 }
