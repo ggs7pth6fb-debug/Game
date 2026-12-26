@@ -79,14 +79,19 @@ export function makeCity(scene) {
       return mesh;
     });
     scene.add(group);
-    return { group, meshes, index: null };
+    return { group, meshes, boxes: [], index: null };
   });
 
   function populate(chunk, index) {
     chunk.index = index;
+    chunk.boxes.length = 0;
     const rng = random(Math.imul(index, 10973) + 51247);
     chunk.meshes.forEach(mesh => { mesh.count = 0; });
     function add(type, x, y, z, w, h, d, tint) {
+      if (type >= 4 || (type === 0 && y > 10)) {
+        const center = new THREE.Vector3(x, y, z - index * BLOCK);
+        chunk.boxes.push(new THREE.Box3().setFromCenterAndSize(center, new THREE.Vector3(w, h, d)));
+      }
       const mesh = chunk.meshes[type];
       matrix.makeScale(w, h, d).setPosition(x, y, z);
       mesh.setMatrixAt(mesh.count, matrix);
@@ -140,23 +145,18 @@ export function makeCity(scene) {
     }
   }
 
+  const buildings = [];
   return {
-    update(distance, origin) {
+    buildings,
+    update(distance) {
+      buildings.length = 0;
       const current = Math.floor((distance + BLOCK / 2) / BLOCK);
-      for (let index = current - 2; index < current - 2 + BLOCK_COUNT; index++) {
+      for (let index = current - 5; index < current - 5 + BLOCK_COUNT; index++) {
         const chunk = chunks[((index % BLOCK_COUNT) + BLOCK_COUNT) % BLOCK_COUNT];
         if (chunk.index !== index) populate(chunk, index);
-        chunk.group.position.z = origin - index * BLOCK;
+        chunk.group.position.z = -index * BLOCK;
+        buildings.push(...chunk.boxes);
       }
     },
   };
-}
-
-export function findAnchor(distance, altitude, speed, side) {
-  const lead = THREE.MathUtils.clamp(speed * 1.22 + 12, 46, 65);
-  const target = distance + lead;
-  const index = Math.round(target / BLOCK);
-  const depth = index * BLOCK + THREE.MathUtils.clamp(target - index * BLOCK, -23, 23);
-  const h = height(index, side);
-  return { x: side * 18, y: Math.min(h - 1, Math.max(h - 10, altitude + 8)), depth };
 }

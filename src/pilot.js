@@ -48,15 +48,20 @@ export function makePilot(scene) {
   return {
     group,
     hand,
-    pose(tension, pitch, lean, ropeSide, time) {
-      group.rotation.set(pitch, -lean * .65, -lean);
+    pose(tension, pitch, yaw, ropeSide, time, speed) {
+      group.rotation.set(pitch, yaw, 0, 'YXZ');
       for (const [index, sign] of [-1, 1].entries()) {
+        const stride = sign * Math.sin(time * (speed > 4 ? 14 : 9)) * Math.min(speed / 10, 1);
         const reach = sign === ropeSide ? tension : .24 * tension;
         const offset = index * 4;
         const drift = Math.sin(time * 7 + index * 1.6) * .08;
         from.set(sign * .25, .47, .015);
         joint.set(sign * (.52 - .19 * reach), .29 + .48 * reach, -.08);
         end.set(sign * (.72 - .32 * reach), .45 + .61 * reach + drift, -.22 + .32 * reach);
+        if (speed) {
+          joint.set(sign * .35, .18, .16 * stride);
+          end.set(sign * .34, -.1, .42 * stride);
+        }
         segment(limbs[offset], from, joint, .09);
         segment(limbs[offset + 2], joint, end, .076);
         if (sign === ropeSide) hand.copy(end).applyEuler(group.rotation).add(group.position);
@@ -64,6 +69,10 @@ export function makePilot(scene) {
         from.set(sign * .14, -.21, 0);
         joint.set(sign * .22, -.58 + .11 * tension + drift, -.12 - .21 * index);
         end.set(sign * .28, -.98 + .22 * tension + drift, .03 + .37 * tension - .14 * index);
+        if (speed) {
+          joint.set(sign * .18, -.58, -.26 * stride);
+          end.set(sign * .19, -.98 + Math.abs(stride) * .18, -.48 * stride);
+        }
         segment(limbs[offset + 1], from, joint, .117);
         segment(limbs[offset + 3], joint, end, .083);
       }
