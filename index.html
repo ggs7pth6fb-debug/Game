@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#18252f">
+  <title>Skyline Swing</title>
+</head>
+<body>
+  <main id="game" aria-label="Skyline Swing">
+    <div id="speed-effect" aria-hidden="true"></div>
+    <header class="hud">
+      <div class="flight">
+        <div class="readout"><output id="speed">0</output><span>KM/H</span></div>
+        <div class="track"><div id="speed-bar"></div></div>
+        <div class="distance"><output id="distance">0</output> M</div>
+      </div>
+      <div class="actions">
+        <button id="sound" type="button" aria-pressed="false" aria-label="효과음 음소거">소리 켜짐</button>
+        <button id="reset" type="button">다시 시작</button>
+      </div>
+    </header>
+    <div id="steer" class="steer" aria-hidden="true"><div class="joystick"><div id="knob"></div></div></div>
+    <div id="right-zone" class="right-zone" aria-hidden="true"></div>
+    <button id="swing" type="button" aria-label="누르고 있는 동안 스윙" aria-pressed="false">
+      <span aria-hidden="true" class="reticle">◇</span>
+      <strong>스윙</strong><small>누르기</small>
+    </button>
+    <section id="intro" class="intro">
+      <div class="card">
+        <h1>SKYLINE<br>SWING</h1>
+        <p>왼쪽 조이스틱으로 방향을 잡으세요.<br>오른쪽을 누르면 스윙하고, 상승할 때 떼면 솟아오릅니다.</p>
+        <button type="button" id="start">비행 시작 <span aria-hidden="true">↗</span></button>
+        <small>키보드 · WASD / 방향키 + Space</small>
+      </div>
+    </section>
+    <p id="error" hidden>이 기기에서 3D 화면을 열 수 없습니다. WebGL 2를 지원하는 Safari에서 다시 열어 주세요.</p>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
