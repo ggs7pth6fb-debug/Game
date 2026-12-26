@@ -1,39 +1,44 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findAnchor } from '../src/city.js';
-import { makeFlight, STEP } from '../src/flight.js';
+import { Box3, Vector3 } from 'three';
+import { aim, trace, makeFlight } from '../src/flight.js';
 
-test('a dive picks up speed and releasing on the upswing preserves launch momentum', () => {
-  const flight = makeFlight(findAnchor, () => {});
-  let lowest = flight.position.y;
-  let fastest = 0;
-  for (let i = 0; i < Math.round(2.1 / STEP); i++) {
-    flight.step(0, 0, true);
-    lowest = Math.min(lowest, flight.position.y);
-    fastest = Math.max(fastest, flight.velocity.length());
-  }
-  assert.ok(lowest < 10, `lowest point was ${lowest} m`);
-  assert.ok(fastest > 44, `peak speed was ${fastest} m/s`);
-  assert.ok(flight.velocity.y > 22, 'player is rising at the release point');
-  const launchHeight = flight.position.y;
-  const launchVelocity = flight.velocity.clone();
-  flight.release();
-  assert.equal(flight.attached, false);
-  assert.deepEqual(flight.velocity.toArray(), launchVelocity.toArray());
-  for (let i = 0; i < Math.round(.75 / STEP); i++) flight.step(0, 0, false);
-  assert.ok(flight.position.y > launchHeight + 8, 'player climbs after release');
+const wall = new Box3(new Vector3(-8, 0, -30), new Vector3(8, 42, -15));
+const forward = new Vector3(0, 0, -1);
+const player = () => makeFlight([wall], () => {});
+
+test('walk, run, stop, jump and land without crossing a wall', () => {
+  const f = player();
+  f.step(0, .4, 0);
+  assert.equal(f.velocity.z, -1.6);
+  f.step(0, 1, 0);
+  assert.equal(f.velocity.z, -10);
+  f.step(0, 0, 0);
+  assert.equal(f.velocity.length(), 0);
+  f.jump();
+  f.step(0, 1, 0);
+  assert.ok(f.position.y > 1.05);
+  for (let i = 0; i < 300; i++) f.step(0, 1, 0);
+  assert.ok(f.grounded);
+  assert.equal(f.position.z, -14.52);
+  f.step(0, 1, -Math.PI / 2);
+  assert.ok(f.position.x > 0);
 });
 
-test('long runs preserve distance when rebasing and multiple anchors can be chained', () => {
-  let attaches = 0;
-  const flight = makeFlight(findAnchor, cue => { if (cue === 'attach') attaches++; });
-  for (let i = 0; i < 120 * 90; i++) {
-    const depth = flight.origin - flight.position.z;
-    flight.step(Math.sin(i * .008) * .7, .2, true);
-    assert.ok(Math.abs(flight.origin - flight.position.z - depth) < 1);
-    assert.ok(Math.abs(flight.position.x) <= 15.2);
-    assert.ok(Number.isFinite(flight.position.y) && flight.position.y >= 3.3);
-  }
-  assert.ok(flight.origin >= 1024);
-  assert.ok(attaches > 12);
+test('nearest surface, camera clearance, miss, range and release', () => {
+  const f = player();
+  const start = new Vector3(0, 10, -8);
+  assert.equal(trace([wall], start, forward, 10, .25), 6.75);
+  assert.equal(aim([], start, forward, f.position), null);
+  assert.equal(aim([wall], start, forward, new Vector3(0, 10, 100)), null);
+  const point = aim([wall], start, forward, f.position);
+  assert.equal(point.z, -15);
+  f.attach(point);
+  for (let i = 0; i < 30; i++) f.step(0, 1, i / 20);
+  assert.deepEqual(f.anchor, point);
+  const velocity = f.velocity.clone();
+  f.release();
+  assert.deepEqual(f.velocity, velocity);
+  assert.ok(velocity.length() > 0);
+  assert.equal(f.anchor, null);
 });

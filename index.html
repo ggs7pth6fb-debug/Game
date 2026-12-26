@@ -22,17 +22,18 @@
       </div>
     </header>
     <div id="steer" class="steer" aria-hidden="true"><div class="joystick"><div id="knob"></div></div></div>
-    <div id="right-zone" class="right-zone" aria-hidden="true"></div>
+    <div id="aim" aria-hidden="true"></div>
+    <button id="jump" type="button">점프</button>
     <button id="swing" type="button" aria-label="누르고 있는 동안 스윙" aria-pressed="false">
       <span aria-hidden="true" class="reticle">◇</span>
-      <strong>스윙</strong><small>누르기</small>
+      <strong>발사</strong><small>길게 누르기</small>
     </button>
     <section id="intro" class="intro">
       <div class="card">
         <h1>SKYLINE<br>SWING</h1>
-        <p>왼쪽 조이스틱으로 방향을 잡으세요.<br>오른쪽을 누르면 스윙하고, 상승할 때 떼면 솟아오릅니다.</p>
+        <p>조이스틱으로 걷고 뛰세요. 화면을 드래그해 조준하세요.<br>초록색일 때 발사를 누르고, 날아갈 때 떼세요.</p>
         <button type="button" id="start">비행 시작 <span aria-hidden="true">↗</span></button>
-        <small>키보드 · WASD / 방향키 + Space</small>
+        <small>키보드 · WASD / 방향키 · Space 발사 · J 점프</small>
       </div>
     </section>
     <p id="error" hidden>이 기기에서 3D 화면을 열 수 없습니다. WebGL 2를 지원하는 Safari에서 다시 열어 주세요.</p>

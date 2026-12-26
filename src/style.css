@@ -55,6 +55,18 @@ button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
 .card small { display: block; color: #e2dfd6; font-size: 11px; margin-top: 10px; }
 #error { position: absolute; z-index: 3; inset: 40% 8% auto; background: var(--panel); padding: 20px; }
 
-.right-zone { position: absolute; inset: 0 0 0 50%; z-index: 1; }
-.hud { z-index: 2; }
-.intro { z-index: 3; }
+
+.steer { pointer-events: none; }
+.joystick { pointer-events: auto; }
+#jump {
+  position: absolute; z-index: 1; right: max(30px, env(safe-area-inset-right));
+  bottom: calc(max(24px, env(safe-area-inset-bottom)) + clamp(80px, 16vmin, 116px) + 12px);
+  width: 64px; height: 64px; background: var(--panel); border: 1px solid #ffffff90; border-radius: 50%;
+}
+#aim {
+  position: absolute; z-index: 1; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  pointer-events: none; width: 22px; height: 22px; border: 3px solid currentColor;
+  color: #ff695c; border-radius: 50%; box-shadow: 0 0 0 1px #172027, inset 0 0 0 1px #172027;
+}
+#aim.valid { color: #51ffb2; }
+#aim::after { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: currentColor; }
