@@ -48,8 +48,9 @@ export function makePilot(scene) {
   return {
     group,
     hand,
-    pose(tension, pitch, yaw, ropeSide, time, speed) {
-      group.rotation.set(pitch, yaw, 0, 'YXZ');
+    pose(tension, pitch, yaw, ropeSide, time, speed, flying, climb) {
+      const tuck = flying ? Math.max(0, climb) : 0;
+      group.rotation.set(pitch - (flying ? .75 : 0), yaw, .18 * tuck, 'YXZ');
       for (const [index, sign] of [-1, 1].entries()) {
         const stride = sign * Math.sin(time * (speed > 4 ? 14 : 9)) * Math.min(speed / 10, 1);
         const reach = sign === ropeSide ? tension : .24 * tension;
@@ -62,6 +63,10 @@ export function makePilot(scene) {
           joint.set(sign * .35, .18, .16 * stride);
           end.set(sign * .34, -.1, .42 * stride);
         }
+        if (flying) {
+          joint.set(sign * .54, .48, .08);
+          end.set(sign * .84, .57 - tuck * .36, .17);
+        }
         segment(limbs[offset], from, joint, .09);
         segment(limbs[offset + 2], joint, end, .076);
         if (sign === ropeSide) hand.copy(end).applyEuler(group.rotation).add(group.position);
@@ -72,6 +77,12 @@ export function makePilot(scene) {
         if (speed) {
           joint.set(sign * .18, -.58, -.26 * stride);
           end.set(sign * .19, -.98 + Math.abs(stride) * .18, -.48 * stride);
+        }
+        if (flying) {
+          joint.y += .32 * tuck;
+          joint.z -= .3 * tuck;
+          end.y += .5 * tuck;
+          end.z += .17;
         }
         segment(limbs[offset + 1], from, joint, .117);
         segment(limbs[offset + 3], joint, end, .083);

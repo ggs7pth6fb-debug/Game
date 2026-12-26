@@ -82,7 +82,12 @@ export function makeFlight(buildings, onSound) {
     }
   }
 
-  function step(x, forward, yaw) {
+  function step(x, forward, yaw, guided = false) {
+    if (!guided) accelerate(x, forward, yaw);
+    integrate();
+  }
+
+  function accelerate(x, forward, yaw) {
     previous.copy(position);
     wish.set(x, 0, -forward).clampLength(0, 1).applyAxisAngle(Object3D.DEFAULT_UP, yaw);
     if (grounded && !anchor) {
@@ -101,6 +106,9 @@ export function makeFlight(buildings, onSound) {
       const pull = MathUtils.clamp((span - length) * 95 + velocity.dot(radial) * 14, 0, 180);
       velocity.addScaledVector(radial, -pull * STEP);
     }
+  }
+
+  function integrate() {
     velocity.clampLength(0, 70);
     grounded = false;
     move('x', velocity.x * STEP);
